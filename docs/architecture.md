@@ -11,14 +11,62 @@ and calculation tasks using synthetic data. The ROI and EVAL tabs make financial
 assumptions and output contracts visible instead of promising business results.
 
 The top-of-page summary links to ROI, EVAL, and architecture. Architecture nodes
-are keyboard-accessible links that open component details. Selecting a node or
-opening these tabs does not submit inference.
+are keyboard-accessible links that select a guided tour step and open component
+reference details. Selecting a node or opening these tabs does not submit inference.
 
 The landing page puts the model selector and message composer before examples.
 Expand "Try a prebuilt use case" to see all six examples; selecting one fills
 and focuses the composer and closes the examples without sending a request.
 Model readiness and technical specifications remain available under "Models &
 technical details" in the sidebar. Privacy and spending notices stay separate.
+
+## Click-through component tour
+
+Open Documentation to see all ten architecture blocks in one compact overview,
+without a separate reading panel or internal diagram scrollbars. Click or tap a
+block to open its explanation in a text balloon. The board groups the request
+path, alternative model routes, usage accounting, and optional document branch.
+On smaller screens the blocks wrap while keeping readable labels.
+
+The balloon stays within the viewport. Close it with Close, Escape, or a click
+outside. Close and Escape return keyboard focus to the selected block. Use
+Back and Next to move between components. Expand Example and review options
+for the component selector, examples, and review marks. Open Detailed Mermaid
+diagram and connections when you need the
+complete connection graph; the overview does not imply additional runtime edges.
+
+Each step explains what the component does, why it is needed, and where it is
+used. Select Show a safe example for an illustrative input, what the block would
+do, and a practical caution. These are fixed teaching examples, not captured
+model responses or a real request trace. The tour makes no model calls, uploads,
+paid confirmations, workflow submissions, or model-selection changes.
+
+| Reading order | Component | Reason for including it |
+| --- | --- | --- |
+| 1 | Browser | A workspace where users prepare requests and review outputs |
+| 2 | Caddy | Public HTTPS termination without exposing inference ports |
+| 3 | Ingress | Fixed-destination routing for approved application paths |
+| 4 | FastAPI agent | Model readiness, policy, input bounds, and validated tools |
+| 5 | LiteLLM gateway | Provider translation with server-held credentials |
+| 6 | Ollama | Approved open-weight inference on local CPU |
+| 7 | SQLite usage | Durable reported tokens and separate cloud reservations |
+| 8 | Temporal | Optional durable, sequential local document processing |
+| 9 | Document volume | Optional persisted text, instructions, and chunk results |
+| 10 | Azure AI Foundry | An explicitly chosen paid alternative to local inference |
+
+The reading order is not an execution timeline. Cloud allowance checks occur
+before provider traffic, accounting also follows responses, ordinary chat does
+not use Temporal/document artifacts, and Foundry is an alternative to Ollama.
+Caddy belongs to the hosted public path, not the private localhost SSH tunnel.
+
+Mark I reviewed this component to track your own reading. Progress does not
+advance just because you selected a node. Revisiting a step retains its mark;
+unchecking removes it. Start over and reloading clear all marks. Notes stay in
+browser memory only, and finishing the tour is not a test pass or certification.
+Direct `/#component-agent` links open the matching balloon. Additional reference
+details are available under Component reference and operational cautions.
+Use `/#architecture-overview` to open the compact board without a balloon.
+All controls work with native keyboard navigation.
 
 ## System overview
 
@@ -34,32 +82,38 @@ Azure AI Foundry routes are optional and disabled in the source catalog until
 configured.
 
 ```mermaid
-flowchart TB
-    Browser["Browser: Conversation, Documents, Usage, Documentation, ROI, EVAL"]
-    Caddy["Azure VM: Caddy HTTPS<br/>Public demo, no user login"]
-    Ingress["Loopback ingress<br/>Fixed routes, Host and Origin preserved"]
-    subgraph Private["Private inference network"]
-        Agent["FastAPI agent<br/>Policy, readiness, bounded tools"]
-        Usage[("SQLite volume<br/>Token usage and cloud reservations")]
-        Gateway["LiteLLM gateway<br/>Allowlisted routes, server-held credentials"]
-        Ollama["Ollama on CPU<br/>Qwen3 0.6B / 1.7B, Llama 3.2 1B"]
-        Temporal["Temporal dev server and worker<br/>Local-only document chunks"]
-        Documents[("Document volume<br/>Uploaded text and chunk results")]
+flowchart LR
+    Browser["Browser workbench<br/>Chat / Documents / ROI / EVAL"]
+    subgraph VM["Azure virtual machine"]
+        Caddy["Caddy HTTPS<br/>Encrypted public entry"]
+        Ingress["Loopback ingress<br/>Approved application paths"]
+        subgraph Private["Private Docker network"]
+            Agent["FastAPI agent<br/>Readiness / Policy / Safe tools"]
+            Gateway["LiteLLM gateway<br/>Provider routing and credentials"]
+            Ollama["Ollama<br/>Local CPU models"]
+            Usage[("SQLite<br/>Usage and cloud reservations")]
+            Temporal["Temporal server and worker<br/>Optional local document jobs"]
+            Documents[("Document volume<br/>Uploaded text and results")]
+        end
+        Caddy -->|"127.0.0.1:8000"| Ingress
+        Ingress --> Agent
+        Agent --> Gateway
+        Gateway -->|"Local selection"| Ollama
+        Agent -->|"Reserve before cloud calls<br/>Record reported usage afterward"| Usage
+        Agent -.->|"Explicit upload consent"| Temporal
+        Temporal -.->|"Authenticated local-only requests"| Agent
+        Agent --> Documents
+        Temporal --> Documents
     end
-    Foundry["Azure AI Foundry / Azure OpenAI<br/>GPT-4.1 nano and mini<br/>Opt-in, pay-as-you-go"]
-    Browser -->|"HTTPS on Azure"| Caddy
-    Caddy -->|"127.0.0.1:8000"| Ingress
-    Ingress --> Agent
-    Agent --> Usage
-    Agent --> Gateway
-    Gateway --> Ollama
-    Gateway -->|"Only gateway has provider egress"| Foundry
-    Agent -->|"Explicit document upload"| Temporal
-    Temporal -->|"Authenticated local-only calls"| Agent
-    Agent --> Documents
-    Temporal --> Documents
-    classDef cloud fill:#e5f2ff,stroke:#0078d4,color:#003c70
-    class Foundry,Caddy cloud
+    Foundry["Azure AI Foundry / Azure OpenAI<br/>GPT-4.1 nano or mini<br/>Optional paid cloud"]
+    Browser -->|"HTTPS"| Caddy
+    Gateway -->|"Explicit cloud selection<br/>Only gateway has provider egress"| Foundry
+    classDef azure fill:#e5f2ff,stroke:#0078d4,color:#003c70
+    classDef local fill:#eaf4eb,stroke:#39734d,color:#183d26
+    classDef storage fill:#fff4d6,stroke:#a77800,color:#624600
+    class Caddy,Foundry azure
+    class Agent,Gateway,Ollama,Temporal local
+    class Usage,Documents storage
     click Browser href "#component-browser" "Browser details" _self
     click Caddy href "#component-caddy" "HTTPS details" _self
     click Ingress href "#component-ingress" "Ingress details" _self
@@ -77,6 +131,10 @@ Its generated [SVG](../agent/static/architecture.svg) is bundled with the agent
 image and served through an explicitly allowlisted ingress path. The
 Documentation tab needs no CDN, external rendering service, or runtime
 JavaScript diagram dependency.
+The Documentation page displays the Mermaid architecture diagram below the
+compact overview. Select any diagram node for its explanation balloon, open
+the full-size SVG for zooming, or download the SVG for reuse. The
+`/#mermaid-architecture` link opens this section directly.
 
 ## ROI calculator and business assumptions
 

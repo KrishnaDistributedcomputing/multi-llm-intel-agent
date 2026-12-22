@@ -10,7 +10,8 @@ low-cost cloud processing, estimate potential ROI, and evaluate model outputs
 before scaling. The ROI calculator exposes editable assumptions rather than
 claiming measured savings. EVAL runs three synthetic checks only after an
 explicit start, with paid-cloud confirmation and the existing shared controls.
-Clickable architecture components open their operational details.
+The single-view architecture overview opens click/tap explanation balloons for
+all ten components, with safe examples and browser-only review checkmarks.
 
 Time released is potential capacity, not guaranteed cash savings. Validate
 adoption, reviewer acceptance, rework, privacy, and full operating costs in a
@@ -23,6 +24,7 @@ representative pilot. This public demo is for synthetic or public data only.
 | Deploy your own Azure VM | [Step-by-step Azure deployment](docs/azure-deployment.md) |
 | See the current interface | [Current Azure screenshots and feature tour](docs/azure-deployment.md#step-8-try-the-features) |
 | Understand ROI, EVAL, and the architecture | [Architecture and operations](docs/architecture.md) |
+| Walk through each architecture block | [Click-through component tour](docs/architecture.md#click-through-component-tour) |
 | Run on your own computer | [Prepare configuration](#prepare-configuration) |
 
 The Azure guide starts privately with an SSH tunnel, then explains optional

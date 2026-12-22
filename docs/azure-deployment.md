@@ -224,8 +224,11 @@ occupied, use `-L 8001:127.0.0.1:8000` and open `http://localhost:8001`.
    `42`, `68`, and exact ticket JSON. Pass means the answer and format matched;
    Error means the request could not finish. Errors stop remaining checks
    without automatic retries. A 3/3 pass is not an overall accuracy rating.
-5. In Documentation, select a component in the architecture graphic to open
-   its details. In Token usage, inspect reported tokens and call history.
+5. In Documentation, click or tap any of the ten blocks in the single-view
+   overview. Its text balloon explains what it does and why it exists, with
+   a safe example and optional review mark. Use Close, Escape, or click outside
+   to dismiss it. The tour makes no model calls or uploads. In Token usage,
+   inspect reported tokens and call history.
 
 ![ROI calculator showing editable business assumptions and illustrative results](screenshots/azure-roi.png)
 

@@ -8,8 +8,37 @@ const source = html.match(/<script id="document-functions">([\s\S]*?)<\/script>/
 const context = vm.createContext({ TextEncoder });
 vm.runInContext(source, context);
 const { splitDocument, chunkMessage, agentBody, workflowProgressText, documentDemo,
-  estimateROI, evaluationCases, scoreEvaluation } = context;
+  estimateROI, evaluationCases, scoreEvaluation, architectureSteps } = context;
 const encoder = new TextEncoder();
+
+test("architecture tour covers every diagram block with a complete plain-language example", () => {
+  const steps = architectureSteps();
+  const ids = Array.from(steps, step => step.id);
+  assert.equal(steps.length, 10);
+  assert.equal(new Set(ids).size, 10);
+  const diagram = html.split("<!-- architecture:start -->")[1].split("<!-- architecture:end -->")[0];
+  const linkedIds = Array.from(diagram.matchAll(/(?:xlink:)?href="\/#component-([a-z]+)"/g), match => match[1]);
+  assert.deepEqual([...linkedIds].sort(), [...ids].sort());
+  const overviewIds = Array.from(html.matchAll(/id="tour-node-([a-z]+)"/g), match => match[1]);
+  assert.deepEqual([...overviewIds].sort(), [...ids].sort());
+  assert.match(html, /id="architecture-tour"[^>]*role="dialog"[^>]*hidden/);
+  assert.match(html, /<details class="architecture-reference">/);
+  assert.match(html, /<section id="mermaid-architecture"[^>]*aria-labelledby="mermaid-heading">/);
+  assert.match(html, /id="mermaid-heading">Mermaid architecture diagram/);
+  assert.match(html, /href="\/architecture\.svg" download="architecture\.svg"/);
+  for (const step of steps) {
+    assert.ok(html.includes(`id="component-${step.id}"`));
+    for (const field of ["title", "path", "what", "why", "input", "output", "lesson"]) {
+      assert.equal(typeof step[field], "string");
+      assert.ok(step[field].length > 20, `${step.id} needs a useful ${field}`);
+    }
+  }
+  assert.match(steps.find(step => step.id === "usage").lesson, /made up.*not an Azure bill/);
+  assert.match(steps.find(step => step.id === "temporal").path, /Optional.*not used for ordinary chat/);
+  assert.match(steps.find(step => step.id === "foundry").lesson, /makes no paid call/);
+  steps[0].what = "changed";
+  assert.notEqual(architectureSteps()[0].what, "changed");
+});
 
 test("EVAL explains its questions, result meanings, and limits without changing the checks", () => {
   const panel = html.split('<section id="eval-panel"')[1].split('<section id="documentation-panel"')[0];
@@ -126,17 +155,27 @@ test("document example loader is wired at startup, stays local, and resets conse
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
       value: "", textContent: "", hidden: false, disabled: false, checked: false,
-      children: [], dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} },
-      setAttribute() {}, focus() {}, scrollIntoView() {},
+      children: [], dataset: {}, style: {}, attributes: {}, scrollTop: 0, scrollLeft: 0,
+      clientHeight: 400, clientWidth: 400,
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      getAttribute(name) { return this.attributes[name] ?? null; },
+      getBoundingClientRect() { return { top: 40, left: 40, right: 200, width: 160, height: 400 }; },
+      focus() { this.focused = true; }, scrollIntoView() {},
       replaceChildren(...children) { this.children = children; },
       append(...children) { this.children.push(...children); },
       addEventListener(name, callback) { events.set(`${id}:${name}`, callback); },
     });
     return elements.get(id);
   }
+  const diagramLinks = Array.from(architectureSteps(), step => {
+    const link = element(`diagram-${step.id}`);
+    link.setAttribute("href", `/#component-${step.id}`); return link;
+  });
   element("chunk-size").value = "256";
   element("chunk-overlap").value = "32";
   element("document-example").value = "meeting";
+  element("architecture-tour").hidden = true;
   for (const [name, value] of Object.entries(roiInputs)) element(`roi-${name}`).value = String(value);
   let clock = 0;
   const browser = vm.createContext({
@@ -148,14 +187,14 @@ test("document example loader is wired at startup, stays local, and resets conse
       createElement: name => element(`created-${name}-${elements.size}`),
       createTextNode: text => ({ textContent: text }),
       querySelector: element,
-      querySelectorAll: () => [],
+      querySelectorAll: selector => selector === "#architecture-graphic a" ? diagramLinks : [],
       addEventListener: (name, callback) => events.set(`document:${name}`, callback),
     },
     fetch: async (url, options) => {
       requests.push({ url, options });
       return { ok: true, json: async () => url === "/ui-api/agent" ? { answer: "Synthetic answer" } : modelData };
     },
-    window: { confirm() { ++confirmations; return confirmCloud; } },
+    window: { innerWidth: 1440, innerHeight: 1000, confirm() { ++confirmations; return confirmCloud; } },
     setInterval() {}, setTimeout() {}, clearTimeout() {},
   });
   for (const match of html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)) {
@@ -217,6 +256,75 @@ test("document example loader is wired at startup, stays local, and resets conse
   }) }, preventDefault() {} });
   assert.equal(element("component-agent").open, true);
   assert.equal(element("documentation-panel").hidden, false);
+  assert.equal(element("tour-heading").textContent, architectureSteps()[3].title);
+  assert.equal(element("diagram-agent").getAttribute("aria-current"), "step");
+  assert.equal(element("tour-example").hidden, true);
+  const beforeTour = requests.length, confirmationsBeforeTour = confirmations;
+  const selectedBeforeTour = element("model").value;
+  assert.equal(element("architecture-tour").hidden, false);
+  for (const step of architectureSteps()) {
+    events.get(`tour-node-${step.id}:click`)();
+    assert.equal(element("tour-component").value, step.id);
+    assert.equal(element(`tour-node-${step.id}`).getAttribute("aria-expanded"), "true");
+    assert.equal(element("architecture-tour").hidden, false);
+    assert.equal(element("architecture-tour").style.left, "212px");
+    events.get("tour-close:click")();
+    assert.equal(element("architecture-tour").hidden, true);
+    assert.equal(element(`tour-node-${step.id}`).getAttribute("aria-expanded"), "false");
+    assert.equal(element(`tour-node-${step.id}`).focused, true);
+  }
+  events.get("tour-node-agent:click")();
+  let escapePrevented = false;
+  events.get("document:keydown")({ key: "Escape", preventDefault() { escapePrevented = true; } });
+  assert.equal(escapePrevented, true);
+  assert.equal(element("architecture-tour").hidden, true);
+  events.get("tour-node-usage:click")();
+  events.get("document:click")({ target: { closest: () => null } });
+  assert.equal(element("architecture-tour").hidden, true);
+  events.get("tour-restart:click")();
+  assert.equal(element("tour-back").disabled, true);
+  for (let index = 0; index < 10; ++index) {
+    const step = architectureSteps()[index];
+    assert.equal(element("tour-component").value, step.id);
+    assert.equal(element("tour-position").textContent, `Step ${index + 1} of 10`);
+    assert.equal(element("tour-what").textContent, step.what);
+    assert.equal(element("tour-why").textContent, step.why);
+    assert.equal(element("tour-example").hidden, true, "changing steps closes the prior example");
+    assert.equal(diagramLinks.filter(link => link.getAttribute("aria-current") === "step").length, 1);
+    assert.equal(element(`diagram-${step.id}`).getAttribute("aria-current"), "step");
+    events.get("tour-example-toggle:click")();
+    assert.equal(element("tour-example").hidden, false);
+    assert.equal(element("tour-example-toggle").getAttribute("aria-expanded"), "true");
+    assert.equal(element("tour-input").textContent, step.input);
+    assert.equal(element("tour-output").textContent, step.output);
+    element("tour-reviewed").checked = true;
+    events.get("tour-reviewed:change")();
+    assert.equal(element("tour-progress").value, index + 1);
+    if (index < 9) events.get("tour-next:click")();
+  }
+  assert.equal(element("tour-next").disabled, true);
+  assert.match(element("tour-review-status").textContent, /10 of 10.*not a certification/);
+  events.get("tour-back:click")();
+  assert.equal(element("tour-component").value, "documents");
+  assert.equal(element("tour-reviewed").checked, true);
+  element("tour-reviewed").checked = false;
+  events.get("tour-reviewed:change")();
+  assert.equal(element("tour-progress").value, 9);
+  element("tour-component").value = "gateway";
+  events.get("tour-component:change")();
+  assert.equal(element("tour-heading").textContent, architectureSteps()[4].title);
+  assert.equal(element("tour-reviewed").checked, true);
+  browser.openComponent("#component-missing");
+  assert.match(element("notice").textContent, /component details are unavailable/);
+  assert.equal(element("tour-heading").textContent, architectureSteps()[4].title);
+  events.get("tour-restart:click")();
+  assert.equal(element("tour-progress").value, 0);
+  assert.equal(element("tour-reviewed").checked, false);
+  assert.equal(element("tour-example").hidden, true);
+  assert.equal(element("tour-component").value, "browser");
+  assert.equal(element("model").value, selectedBeforeTour);
+  assert.equal(confirmations, confirmationsBeforeTour);
+  assert.equal(requests.length, beforeTour, "tour navigation, examples, and review marks must make no requests");
   element("model").value = "local";
   events.get("model:change")();
   assert.equal(browser.document.body.dataset.route, "local");
